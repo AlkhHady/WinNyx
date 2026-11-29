@@ -1,0 +1,14 @@
+*.exe
+*.dll
+*.syso
+WinNyx
+Note.md
+
+reports/*
+!reports/.gitkeep
+
+.idea/
+.vscode/
+
+*.tmp
+*.log
