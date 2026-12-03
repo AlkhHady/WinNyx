@@ -8,20 +8,20 @@ const htmlReportTemplate = `<!DOCTYPE html>
 <title>WinNyx Assessment Report - {{.Report.Metadata.ExecutionContext.Hostname}}</title>
 <style>
   :root {
-    --bg: #0f1117;
-    --surface: #171a23;
-    --surface-2: #1f2430;
-    --border: #2c3242;
-    --text: #e6e9ef;
-    --muted: #9aa3b2;
-    --purple: #5C2D91;
-    --purple-light: #8f63cc;
-    --blue: #0078D4;
-    --critical: #d13438;
-    --high: #ea580c;
-    --medium: #d97706;
-    --low: #0284c7;
-    --info: #64748b;
+    --bg: #E6E6E6;
+    --surface: #FFFFFF;
+    --surface-2: #BAC8B1;
+    --border: #6C8480;
+    --text: #1E241C;
+    --muted: #404E3B;
+    --brand: #404E3B;
+    --brand-accent: #BAC8B1;
+    --brand-muted: #6C8480;
+    --critical: #b91c1c;
+    --high: #c2410c;
+    --medium: #92400e;
+    --low: #0369a1;
+    --info: #525e5b;
   }
   * { box-sizing: border-box; }
   body {
@@ -32,33 +32,36 @@ const htmlReportTemplate = `<!DOCTYPE html>
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     line-height: 1.5;
   }
+  button { font-family: inherit; }
   header {
-    background: linear-gradient(135deg, #1b1530 0%, #111827 100%);
-    border-bottom: 2px solid var(--purple);
-    padding: 1.5rem 2rem;
+    background: var(--brand);
+    border-bottom: 3px solid var(--brand-muted);
+    padding: 1.25rem 2rem;
   }
   .brand {
+    max-width: 1200px;
+    margin: 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: 0.75rem 1rem;
   }
   .brand h1 {
     margin: 0;
-    font-size: 1.65rem;
+    font-size: 1.5rem;
     color: #fff;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.01em;
   }
-  .brand h1 span.accent { color: var(--purple-light); }
-  .brand h1 span.win { color: var(--blue); margin-left: 0.35rem; font-size: 1.1rem; }
-  .meta-pill {
-    background: rgba(0, 120, 212, 0.14);
-    border: 1px solid rgba(0, 120, 212, 0.4);
-    color: #93c5fd;
-    padding: 0.25rem 0.7rem;
-    border-radius: 999px;
+  .brand h1 span.accent { color: var(--brand-accent); }
+  .phase-tag {
+    background: var(--surface-2);
+    border: 1px solid var(--surface-2);
+    color: var(--text);
+    padding: 0.3rem 0.7rem;
+    border-radius: 4px;
     font-size: 0.85rem;
+    font-weight: 600;
   }
   main {
     max-width: 1200px;
@@ -67,10 +70,10 @@ const htmlReportTemplate = `<!DOCTYPE html>
   }
   h2 {
     font-size: 1.15rem;
-    margin: 1.75rem 0 0.75rem;
+    margin: 2rem 0 0.75rem;
     padding-bottom: 0.4rem;
-    border-bottom: 1px solid var(--border);
-    color: #f3f4f6;
+    border-bottom: 2px solid var(--border);
+    color: var(--brand);
   }
   .grid {
     display: grid;
@@ -80,7 +83,7 @@ const htmlReportTemplate = `<!DOCTYPE html>
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 6px;
     padding: 0.9rem 1rem;
   }
   .card .label {
@@ -91,7 +94,7 @@ const htmlReportTemplate = `<!DOCTYPE html>
   }
   .card .value {
     margin-top: 0.25rem;
-    font-size: 1.05rem;
+    font-size: 1.02rem;
     font-weight: 600;
     word-break: break-word;
   }
@@ -102,18 +105,23 @@ const htmlReportTemplate = `<!DOCTYPE html>
     margin: 0.75rem 0 1rem;
   }
   .sev-chip {
+    min-height: 44px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 6px;
     padding: 0.5rem 0.85rem;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 0.5rem;
     cursor: pointer;
     color: var(--text);
     font-size: 0.9rem;
   }
-  .sev-chip.active { border-color: var(--blue); background: var(--surface-2); }
+  .sev-chip:hover { border-color: var(--brand); background: var(--surface-2); }
+  .sev-chip:active { transform: translateY(1px); }
+  .sev-chip.active { border-color: var(--brand); background: var(--brand); color: #fff; font-weight: 600; }
+  .sev-chip.active .badge { border: 1px solid var(--brand-accent); }
+  .sev-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .badge {
     display: inline-block;
     padding: 0.15rem 0.55rem;
@@ -131,7 +139,7 @@ const htmlReportTemplate = `<!DOCTYPE html>
   .finding {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 6px;
     margin-bottom: 0.9rem;
     overflow: hidden;
   }
@@ -145,20 +153,21 @@ const htmlReportTemplate = `<!DOCTYPE html>
     background: var(--surface-2);
     border-bottom: 1px solid var(--border);
   }
-  .finding-title { font-weight: 600; font-size: 1rem; }
+  .finding-title { font-weight: 600; font-size: 1rem; margin-left: 0.5rem; }
   .finding-meta { font-size: 0.82rem; color: var(--muted); display: flex; gap: 0.6rem; flex-wrap: wrap; }
   .finding-body { padding: 0.9rem 1rem; font-size: 0.92rem; }
   .finding-body dl { margin: 0; display: grid; grid-template-columns: 165px 1fr; gap: 0.45rem 0.9rem; }
   .finding-body dt { color: var(--muted); font-weight: 600; }
   .finding-body dd { margin: 0; word-break: break-word; }
   ul.evidence { margin: 0; padding-left: 1.15rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.84rem; }
-  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .table-wrap { margin-top: 0.9rem; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
   th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--border); font-size: 0.88rem; vertical-align: top; }
-  th { background: var(--surface-2); color: var(--muted); font-weight: 600; }
+  th { background: var(--surface-2); color: var(--text); font-weight: 600; }
   .empty-state {
     background: var(--surface);
     border: 1px dashed var(--border);
-    border-radius: 8px;
+    border-radius: 6px;
     padding: 1.25rem;
     color: var(--muted);
   }
@@ -174,16 +183,29 @@ const htmlReportTemplate = `<!DOCTYPE html>
     gap: 0.5rem;
   }
   @media (max-width: 700px) {
+    header { padding: 1rem; }
     main { padding: 1rem; }
     .finding-body dl { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body { background: #fff; color: #1E241C; }
+    header, .card, .finding, table, .empty-state { background: #fff; border-color: #6C8480; }
+    header { border-bottom-color: #404E3B; }
+    .brand h1 { color: #1E241C; }
+    .brand h1 span.accent { color: #404E3B; }
+    .phase-tag { background: #E6E6E6; border-color: #6C8480; color: #1E241C; }
+    h2 { color: #404E3B; border-bottom-color: #6C8480; }
+    .finding-head, th { background: #E6E6E6; color: #1E241C; }
+    .card .label, .finding-meta, .finding-body dt, footer { color: #404E3B; }
+    .sev-bar { display: none; }
   }
 </style>
 </head>
 <body>
 <header>
   <div class="brand">
-    <h1><span class="accent">WinNyx</span><span class="win">⊞</span> Security Assessment Report</h1>
-    <span class="meta-pill">Phase {{.Report.Metadata.PhaseID}}: {{.Report.Metadata.PhaseName}}</span>
+    <h1><span class="accent">WinNyx</span> Security Assessment Report</h1>
+    <span class="phase-tag">Phase {{.Report.Metadata.PhaseID}}: {{.Report.Metadata.PhaseName}}</span>
   </div>
 </header>
 <main>
@@ -218,7 +240,7 @@ const htmlReportTemplate = `<!DOCTYPE html>
     <div class="card"><div class="label">GPOs / Trusts / SPNs</div><div class="value">{{len .Report.Directory.GPOs}} / {{len .Report.Directory.Trusts}} / {{len .Report.Directory.SPNs}}</div></div>
   </div>
   {{if .Report.Directory.Domain}}
-  <div style="margin-top:0.9rem;">
+  <div class="table-wrap">
     <table>
       <tbody>
         <tr><th>Domain SID</th><td><code>{{.Report.Directory.Domain.DomainSID}}</code></td></tr>
@@ -240,7 +262,7 @@ const htmlReportTemplate = `<!DOCTYPE html>
     <div class="card"><div class="label">Total Findings</div><div class="value">{{.Report.FindingsSummary.Total}}</div></div>
   </div>
   {{if .Report.CollectionSummary.ItemCounts}}
-  <div style="margin-top:0.9rem;">
+  <div class="table-wrap">
     <table>
       <thead><tr><th>Collected Category</th><th>Count</th></tr></thead>
       <tbody>
@@ -253,10 +275,10 @@ const htmlReportTemplate = `<!DOCTYPE html>
   {{end}}
 
   <h2>Findings Summary</h2>
-  <div class="sev-bar">
-    <button type="button" class="sev-chip active" onclick="filterSeverity('ALL', this)">All ({{.Report.FindingsSummary.Total}})</button>
+  <div class="sev-bar" role="group" aria-label="Filter findings by severity">
+    <button type="button" class="sev-chip active" aria-pressed="true" onclick="filterSeverity('ALL', this)">All ({{.Report.FindingsSummary.Total}})</button>
     {{range .SeverityList}}
-    <button type="button" class="sev-chip" onclick="filterSeverity('{{.}}', this)">
+    <button type="button" class="sev-chip" aria-pressed="false" onclick="filterSeverity('{{.}}', this)">
       <span class="badge sev-{{.}}">{{.}}</span>
       <span>{{index $.Report.FindingsSummary.BySeverity .}}</span>
     </button>
@@ -272,7 +294,7 @@ const htmlReportTemplate = `<!DOCTYPE html>
         <div class="finding-head">
           <div>
             <span class="badge sev-{{.Severity}}">{{.Severity}}</span>
-            <span class="finding-title" style="margin-left:0.5rem;">{{.ID}} — {{.Title}}</span>
+            <span class="finding-title">{{.ID}}: {{.Title}}</span>
           </div>
           <div class="finding-meta">
             <span>Category: {{.Category}}</span>
@@ -306,19 +328,21 @@ const htmlReportTemplate = `<!DOCTYPE html>
 
   <h2>Collection Limitations &amp; Errors</h2>
   {{if .Report.Errors}}
-  <table>
-    <thead><tr><th>Collector</th><th>Code</th><th>Target</th><th>Details</th></tr></thead>
-    <tbody>
-      {{range .Report.Errors}}
-      <tr>
-        <td>{{.Collector}}</td>
-        <td><code>{{.Code}}</code></td>
-        <td>{{if .Target}}<code>{{.Target}}</code>{{else}}-{{end}}</td>
-        <td>{{.Message}}</td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Collector</th><th>Code</th><th>Target</th><th>Details</th></tr></thead>
+      <tbody>
+        {{range .Report.Errors}}
+        <tr>
+          <td>{{.Collector}}</td>
+          <td><code>{{.Code}}</code></td>
+          <td>{{if .Target}}<code>{{.Target}}</code>{{else}}-{{end}}</td>
+          <td>{{.Message}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
   {{else}}
   <div class="empty-state">No collection errors or access limitations encountered.</div>
   {{end}}
@@ -330,8 +354,14 @@ const htmlReportTemplate = `<!DOCTYPE html>
 </main>
 <script>
 function filterSeverity(sev, btn) {
-  document.querySelectorAll('.sev-chip').forEach(function(el) { el.classList.remove('active'); });
-  if (btn) { btn.classList.add('active'); }
+  document.querySelectorAll('.sev-chip').forEach(function(el) {
+    el.classList.remove('active');
+    el.setAttribute('aria-pressed', 'false');
+  });
+  if (btn) {
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+  }
   document.querySelectorAll('.sev-group').forEach(function(sec) {
     sec.style.display = (sev === 'ALL' || sec.getAttribute('data-severity') === sev) ? '' : 'none';
   });

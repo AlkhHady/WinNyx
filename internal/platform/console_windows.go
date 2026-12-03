@@ -13,9 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// EnableVirtualTerminal enables ANSI escape processing on Windows stdout when possible.
-// Returns true only when the output is a console supporting virtual terminal sequences
-// and NO_COLOR is not set.
+// EnableVirtualTerminal enables ANSI color output on Windows consoles when NO_COLOR is unset.
 func EnableVirtualTerminal() bool {
 	if _, noColor := os.LookupEnv("NO_COLOR"); noColor {
 		return false

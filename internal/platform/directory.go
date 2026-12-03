@@ -2,7 +2,6 @@ package platform
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
 	"net"
 	"os"
@@ -265,27 +264,20 @@ func searchDirectory(ctx context.Context, conn *ldap.Conn, base, filter string, 
 }
 
 func collectGroupMembers(ctx context.Context, conn *ldap.Conn, entry *ldap.Entry) ([]string, error) {
-	var members []string
-	nextRange := -1
 	for _, attr := range entry.Attributes {
 		if strings.EqualFold(attr.Name, "member") {
 			return attr.Values, nil
 		}
-		if !strings.HasPrefix(strings.ToLower(attr.Name), "member;range=") {
-			continue
-		}
-		members = append(members, attr.Values...)
-		upper, complete, ok := parseMemberRange(attr.Name)
-		if !ok {
-			return members, fmt.Errorf("invalid member range attribute %q", attr.Name)
-		}
-		if complete {
-			return members, nil
-		}
-		nextRange = upper + 1
 	}
-	if nextRange < 0 {
-		return members, nil
+
+	var members []string
+	var found bool
+	var complete bool
+	var nextRange int
+	var err error
+	members, nextRange, found, complete, err = consumeMemberRange(entry.Attributes, members)
+	if err != nil || complete || !found {
+		return members, err
 	}
 
 	for {
@@ -301,26 +293,29 @@ func collectGroupMembers(ctx context.Context, conn *ldap.Conn, entry *ldap.Entry
 		if len(result.Entries) == 0 {
 			return members, fmt.Errorf("no entry returned for member range starting at %d", nextRange)
 		}
-		found := false
-		for _, attr := range result.Entries[0].Attributes {
-			if !strings.HasPrefix(strings.ToLower(attr.Name), "member;range=") {
-				continue
-			}
-			found = true
-			members = append(members, attr.Values...)
-			upper, complete, ok := parseMemberRange(attr.Name)
-			if !ok {
-				return members, fmt.Errorf("invalid member range attribute %q", attr.Name)
-			}
-			if complete {
-				return members, nil
-			}
-			nextRange = upper + 1
+		members, nextRange, found, complete, err = consumeMemberRange(result.Entries[0].Attributes, members)
+		if err != nil || complete {
+			return members, err
 		}
 		if !found {
 			return members, fmt.Errorf("server did not return the requested member range")
 		}
 	}
+}
+
+func consumeMemberRange(attrs []*ldap.EntryAttribute, members []string) ([]string, int, bool, bool, error) {
+	for _, attr := range attrs {
+		if !strings.HasPrefix(strings.ToLower(attr.Name), "member;range=") {
+			continue
+		}
+		members = append(members, attr.Values...)
+		upper, complete, ok := parseMemberRange(attr.Name)
+		if !ok {
+			return members, 0, true, false, fmt.Errorf("invalid member range attribute %q", attr.Name)
+		}
+		return members, upper + 1, true, complete, nil
+	}
+	return members, 0, false, false, nil
 }
 
 func parseMemberRange(name string) (int, bool, bool) {
@@ -361,19 +356,11 @@ func uint32Attribute(entry *ldap.Entry, name string) uint32 {
 }
 
 func decodeSID(raw string) string {
-	b := []byte(raw)
-	if len(b) < 8 || int(b[1])*4+8 > len(b) {
+	sid, _, err := ParseSID([]byte(raw), 0)
+	if err != nil {
 		return ""
 	}
-	authority := uint64(0)
-	for _, part := range b[2:8] {
-		authority = authority<<8 | uint64(part)
-	}
-	parts := []string{fmt.Sprintf("S-%d-%d", b[0], authority)}
-	for i := 0; i < int(b[1]); i++ {
-		parts = append(parts, fmt.Sprint(binary.LittleEndian.Uint32(b[8+i*4:])))
-	}
-	return strings.Join(parts, "-")
+	return sid
 }
 
 func groupScope(groupType int32) string {

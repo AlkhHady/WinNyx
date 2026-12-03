@@ -7,27 +7,18 @@ import (
 	"github.com/AlkhHady/WinNyx/internal/model"
 )
 
-type privEscRule struct {
-	id string
-	fn func(*model.CollectionSnapshot) []model.Finding
-}
-
-func (r privEscRule) ID() string                                              { return r.id }
-func (r privEscRule) Phase() model.Phase                                      { return model.PhasePrivEsc }
-func (r privEscRule) Evaluate(snap *model.CollectionSnapshot) []model.Finding { return r.fn(snap) }
-
 func RegisterPrivEscRules(e *Engine) {
-	rules := []privEscRule{
+	registerPhaseRules(e, model.PhasePrivEsc, []struct {
+		id string
+		fn func(*model.CollectionSnapshot) []model.Finding
+	}{
 		{id: "PE-001", fn: evalTokenPrivileges},
 		{id: "PE-002", fn: evalServiceRisks},
 		{id: "PE-003", fn: evalTaskRisks},
 		{id: "PE-004", fn: evalRegistryRisks},
 		{id: "PE-005", fn: evalPathRisks},
 		{id: "PE-006", fn: evalPrivEscSecurity},
-	}
-	for _, r := range rules {
-		e.RegisterRule(r)
-	}
+	})
 }
 
 var highImpactPrivs = map[string]string{
@@ -65,15 +56,9 @@ func evalTokenPrivileges(snap *model.CollectionSnapshot) []model.Finding {
 		}
 
 		if !tok.Elevated && tok.IntegrityLevel != "High" && tok.IntegrityLevel != "System" {
-			if p.Enabled {
-				sev = model.SeverityMedium
-				conf = model.ConfidenceMedium
-				status = model.StatusPotential
-			} else {
-				sev = model.SeverityMedium
-				conf = model.ConfidenceMedium
-				status = model.StatusPotential
-			}
+			sev = model.SeverityMedium
+			conf = model.ConfidenceMedium
+			status = model.StatusPotential
 		}
 
 		out = append(out, model.Finding{
@@ -115,15 +100,11 @@ func evalServiceRisks(snap *model.CollectionSnapshot) []model.Finding {
 			}
 
 			if writableCand != "" && !elevatedCtx {
-				sev := model.SeverityMedium
-				if privilegedAcct {
-					sev = model.SeverityHigh
-				}
 				out = append(out, model.Finding{
 					ID:               "PE-002",
 					Title:            "Exploitable Unquoted Service Path",
 					Category:         "Windows Services",
-					Severity:         sev,
+					Severity:         severityForPriv(privilegedAcct),
 					Confidence:       model.ConfidenceHigh,
 					Description:      fmt.Sprintf("Service %s uses an unquoted binary path with spaces and a writable hijack location.", svc.Name),
 					AffectedObject:   "Service:" + svc.Name,
@@ -150,15 +131,11 @@ func evalServiceRisks(snap *model.CollectionSnapshot) []model.Finding {
 		}
 
 		if svc.ServiceACL.Writable && !elevatedCtx {
-			sev := model.SeverityMedium
-			if privilegedAcct {
-				sev = model.SeverityHigh
-			}
 			out = append(out, model.Finding{
 				ID:               "PE-003",
 				Title:            "Weak Service Configuration ACL",
 				Category:         "Windows Services",
-				Severity:         sev,
+				Severity:         severityForPriv(privilegedAcct),
 				Confidence:       model.ConfidenceHigh,
 				Description:      fmt.Sprintf("Current token holds modification rights on service %s.", svc.Name),
 				AffectedObject:   "Service:" + svc.Name,
@@ -170,15 +147,11 @@ func evalServiceRisks(snap *model.CollectionSnapshot) []model.Finding {
 		}
 
 		if svc.RegistryKeyACL.Writable && !elevatedCtx {
-			sev := model.SeverityMedium
-			if privilegedAcct {
-				sev = model.SeverityHigh
-			}
 			out = append(out, model.Finding{
 				ID:               "PE-004",
 				Title:            "Weak Service Registry Key Permissions",
 				Category:         "Windows Services",
-				Severity:         sev,
+				Severity:         severityForPriv(privilegedAcct),
 				Confidence:       model.ConfidenceHigh,
 				Description:      fmt.Sprintf("Current token has write permissions on the registry key for service %s.", svc.Name),
 				AffectedObject:   `HKLM\SYSTEM\CurrentControlSet\Services\` + svc.Name,
@@ -190,22 +163,12 @@ func evalServiceRisks(snap *model.CollectionSnapshot) []model.Finding {
 		}
 
 		if (svc.BinaryACL.Writable || svc.BinaryDirACL.Writable) && !elevatedCtx {
-			sev := model.SeverityMedium
-			if privilegedAcct {
-				sev = model.SeverityHigh
-			}
-			ev := []string{"Executable=" + svc.ExecutablePath, "Account=" + svc.Account}
-			if svc.BinaryACL.Writable {
-				ev = append(ev, aclEvidence("BinaryACL", svc.BinaryACL)...)
-			}
-			if svc.BinaryDirACL.Writable {
-				ev = append(ev, aclEvidence("BinaryDirACL", svc.BinaryDirACL)...)
-			}
+			ev := appendBinaryACLEvidence([]string{"Executable=" + svc.ExecutablePath, "Account=" + svc.Account}, svc.BinaryACL, svc.BinaryDirACL)
 			out = append(out, model.Finding{
 				ID:               "PE-005",
 				Title:            "Writable Service Executable or Parent Directory",
 				Category:         "Windows Services",
-				Severity:         sev,
+				Severity:         severityForPriv(privilegedAcct),
 				Confidence:       model.ConfidenceHigh,
 				Description:      fmt.Sprintf("Service %s references an executable or directory writable by the current token.", svc.Name),
 				AffectedObject:   svc.ExecutablePath,
@@ -233,17 +196,7 @@ func evalTaskRisks(snap *model.CollectionSnapshot) []model.Finding {
 		privileged := isPrivilegedAccount(t.RunAs)
 
 		if t.BinaryACL.Writable || t.BinaryDirACL.Writable || t.TaskFileACL.Writable {
-			sev := model.SeverityMedium
-			if privileged {
-				sev = model.SeverityHigh
-			}
-			ev := []string{"Task=" + t.Path, "RunAs=" + t.RunAs, "Executable=" + t.ExecutablePath}
-			if t.BinaryACL.Writable {
-				ev = append(ev, aclEvidence("BinaryACL", t.BinaryACL)...)
-			}
-			if t.BinaryDirACL.Writable {
-				ev = append(ev, aclEvidence("BinaryDirACL", t.BinaryDirACL)...)
-			}
+			ev := appendBinaryACLEvidence([]string{"Task=" + t.Path, "RunAs=" + t.RunAs, "Executable=" + t.ExecutablePath}, t.BinaryACL, t.BinaryDirACL)
 			if t.TaskFileACL.Writable {
 				ev = append(ev, aclEvidence("TaskFileACL", t.TaskFileACL)...)
 			}
@@ -251,7 +204,7 @@ func evalTaskRisks(snap *model.CollectionSnapshot) []model.Finding {
 				ID:               "PE-006",
 				Title:            "Writable Scheduled Task Target or Definition",
 				Category:         "Scheduled Tasks",
-				Severity:         sev,
+				Severity:         severityForPriv(privileged),
 				Confidence:       model.ConfidenceHigh,
 				Description:      fmt.Sprintf("Enabled scheduled task %s references a writable binary, directory, or task definition file.", t.Path),
 				AffectedObject:   "Task:" + t.Path,
@@ -362,22 +315,12 @@ func evalRegistryRisks(snap *model.CollectionSnapshot) []model.Finding {
 
 		for _, ar := range reg.Autoruns {
 			if ar.BinaryACL.Writable || ar.BinaryDirACL.Writable {
-				sev := model.SeverityMedium
-				if strings.HasPrefix(ar.KeyPath, "HKLM\\") {
-					sev = model.SeverityHigh
-				}
-				ev := []string{"Key=" + ar.KeyPath, "Value=" + ar.ValueName, "Executable=" + ar.ExecutablePath}
-				if ar.BinaryACL.Writable {
-					ev = append(ev, aclEvidence("BinaryACL", ar.BinaryACL)...)
-				}
-				if ar.BinaryDirACL.Writable {
-					ev = append(ev, aclEvidence("BinaryDirACL", ar.BinaryDirACL)...)
-				}
+				ev := appendBinaryACLEvidence([]string{"Key=" + ar.KeyPath, "Value=" + ar.ValueName, "Executable=" + ar.ExecutablePath}, ar.BinaryACL, ar.BinaryDirACL)
 				out = append(out, model.Finding{
 					ID:               "PE-011",
 					Title:            "Writable Autorun Executable or Directory",
 					Category:         "Autoruns",
-					Severity:         sev,
+					Severity:         severityForPriv(strings.HasPrefix(ar.KeyPath, "HKLM\\")),
 					Confidence:       model.ConfidenceHigh,
 					Description:      fmt.Sprintf("Autorun entry %s references a writable binary or parent folder.", ar.ValueName),
 					AffectedObject:   ar.KeyPath + `\` + ar.ValueName,
@@ -480,6 +423,23 @@ func isPrivilegedAccount(account string) bool {
 		}
 	}
 	return false
+}
+
+func severityForPriv(privileged bool) model.Severity {
+	if privileged {
+		return model.SeverityHigh
+	}
+	return model.SeverityMedium
+}
+
+func appendBinaryACLEvidence(ev []string, binACL, dirACL model.AccessAssessment) []string {
+	if binACL.Writable {
+		ev = append(ev, aclEvidence("BinaryACL", binACL)...)
+	}
+	if dirACL.Writable {
+		ev = append(ev, aclEvidence("BinaryDirACL", dirACL)...)
+	}
+	return ev
 }
 
 func aclEvidence(prefix string, acl model.AccessAssessment) []string {

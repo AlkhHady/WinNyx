@@ -13,8 +13,8 @@ type stubRule struct {
 	fn    func(snap *model.CollectionSnapshot) []model.Finding
 }
 
-func (r stubRule) ID() string                                          { return r.id }
-func (r stubRule) Phase() model.Phase                                  { return r.phase }
+func (r stubRule) ID() string                                              { return r.id }
+func (r stubRule) Phase() model.Phase                                      { return r.phase }
 func (r stubRule) Evaluate(snap *model.CollectionSnapshot) []model.Finding { return r.fn(snap) }
 
 func TestEngineDeduplicatesNormalizesAndSorts(t *testing.T) {

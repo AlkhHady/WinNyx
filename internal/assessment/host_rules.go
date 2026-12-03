@@ -7,27 +7,18 @@ import (
 	"github.com/AlkhHady/WinNyx/internal/model"
 )
 
-type hostRule struct {
-	id string
-	fn func(*model.CollectionSnapshot) []model.Finding
-}
-
-func (r hostRule) ID() string                                          { return r.id }
-func (r hostRule) Phase() model.Phase                                  { return model.PhaseHostEnum }
-func (r hostRule) Evaluate(snap *model.CollectionSnapshot) []model.Finding { return r.fn(snap) }
-
 func RegisterHostRules(e *Engine) {
-	rules := []hostRule{
+	registerPhaseRules(e, model.PhaseHostEnum, []struct {
+		id string
+		fn func(*model.CollectionSnapshot) []model.Finding
+	}{
 		{id: "HOST-001", fn: evalDefenderState},
 		{id: "HOST-002", fn: evalFirewallProfiles},
 		{id: "HOST-003", fn: evalSMBConfig},
 		{id: "HOST-004", fn: evalRDPConfig},
 		{id: "HOST-005", fn: evalUACConfig},
 		{id: "HOST-006", fn: evalNonDefaultShares},
-	}
-	for _, r := range rules {
-		e.RegisterRule(r)
-	}
+	})
 }
 
 func evalDefenderState(snap *model.CollectionSnapshot) []model.Finding {

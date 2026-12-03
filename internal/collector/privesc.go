@@ -7,19 +7,6 @@ import (
 	"github.com/AlkhHady/WinNyx/internal/platform"
 )
 
-type privEscCollector struct {
-	id   string
-	name string
-	run  func(ctx context.Context) Result
-}
-
-func (c privEscCollector) ID() string         { return c.id }
-func (c privEscCollector) Name() string       { return c.name }
-func (c privEscCollector) Phase() model.Phase { return model.PhasePrivEsc }
-func (c privEscCollector) Run(ctx context.Context, _ Config) Result {
-	return c.run(ctx)
-}
-
 func ensurePrivEscData(snap *model.CollectionSnapshot) *model.PrivEscData {
 	if snap.PrivEsc == nil {
 		snap.PrivEsc = &model.PrivEscData{}
@@ -28,7 +15,11 @@ func ensurePrivEscData(snap *model.CollectionSnapshot) *model.PrivEscData {
 }
 
 func RegisterPrivEscCollectors(r *Registry) {
-	items := []privEscCollector{
+	items := []struct {
+		id   string
+		name string
+		run  func(context.Context) Result
+	}{
 		{
 			id:   "privesc.token",
 			name: "Token & Privilege Analysis",
@@ -128,6 +119,12 @@ func RegisterPrivEscCollectors(r *Registry) {
 	}
 
 	for _, c := range items {
-		r.Register(c)
+		run := c.run
+		r.Register(funcCollector{
+			id:    c.id,
+			name:  c.name,
+			phase: model.PhasePrivEsc,
+			run:   func(ctx context.Context, _ Config) Result { return run(ctx) },
+		})
 	}
 }

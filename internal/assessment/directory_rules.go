@@ -9,17 +9,11 @@ import (
 	"github.com/AlkhHady/WinNyx/internal/platform"
 )
 
-type directoryRule struct {
-	id string
-	fn func(*model.CollectionSnapshot) []model.Finding
-}
-
-func (r directoryRule) ID() string                                              { return r.id }
-func (r directoryRule) Phase() model.Phase                                      { return model.PhaseADAssess }
-func (r directoryRule) Evaluate(snap *model.CollectionSnapshot) []model.Finding { return r.fn(snap) }
-
 func RegisterDirectoryRules(e *Engine) {
-	rules := []directoryRule{
+	registerPhaseRules(e, model.PhaseADAssess, []struct {
+		id string
+		fn func(*model.CollectionSnapshot) []model.Finding
+	}{
 		{id: "AD-001", fn: evalADNoPreauth},
 		{id: "AD-002", fn: evalADDelegation},
 		{id: "AD-003", fn: evalADEncryption},
@@ -30,10 +24,7 @@ func RegisterDirectoryRules(e *Engine) {
 		{id: "AD-008", fn: evalADRBCD},
 		{id: "AD-009", fn: evalADAccountHygiene},
 		{id: "AD-010", fn: evalADTrustInventory},
-	}
-	for _, rule := range rules {
-		e.RegisterRule(rule)
-	}
+	})
 }
 
 func evalADNoPreauth(snap *model.CollectionSnapshot) []model.Finding {
@@ -72,48 +63,36 @@ func evalADDelegation(snap *model.CollectionSnapshot) []model.Finding {
 	}
 	var findings []model.Finding
 	for _, user := range snap.Directory.Users {
-		if !user.Enabled {
-			continue
-		}
-		if _, isDC := domainControllers[strings.ToLower(user.SAMAccountName)]; isDC {
-			continue
-		}
-		if user.TrustedForDelegation {
-			findings = append(findings, delegationFinding(user.DistinguishedName, user.SAMAccountName, "Unconstrained delegation", []string{"userAccountControl=TRUSTED_FOR_DELEGATION", fmt.Sprintf("userAccountControl=0x%08x", user.UserAccountControl)}))
-		}
-		if user.TrustedToAuthForDeleg || len(user.AllowedToDelegateTo) > 0 {
-			evidence := []string{"sAMAccountName=" + user.SAMAccountName}
-			if user.TrustedToAuthForDeleg {
-				evidence = append(evidence, "userAccountControl=TRUSTED_TO_AUTH_FOR_DELEGATION")
-			}
-			for _, target := range user.AllowedToDelegateTo {
-				evidence = append(evidence, "AllowedToDelegateTo="+target)
-			}
-			findings = append(findings, delegationFinding(user.DistinguishedName, user.SAMAccountName, "Constrained delegation", evidence))
-		}
+		findings = append(findings, evalDelegationAccount(user.DistinguishedName, user.SAMAccountName, "sAMAccountName", user.Enabled, user.TrustedForDelegation, user.TrustedToAuthForDeleg, user.UserAccountControl, user.AllowedToDelegateTo, domainControllers)...)
 	}
 	for _, computer := range snap.Directory.Computers {
-		if !computer.Enabled {
-			continue
-		}
-		if _, isDC := domainControllers[strings.ToLower(computer.Name)]; isDC {
-			continue
-		}
-		if computer.TrustedForDelegation {
-			findings = append(findings, delegationFinding(computer.DistinguishedName, computer.Name, "Unconstrained delegation", []string{"userAccountControl=TRUSTED_FOR_DELEGATION", fmt.Sprintf("userAccountControl=0x%08x", computer.UserAccountControl)}))
-		}
-		if computer.TrustedToAuthForDeleg || len(computer.AllowedToDelegateTo) > 0 {
-			evidence := []string{"computer=" + computer.Name}
-			if computer.TrustedToAuthForDeleg {
-				evidence = append(evidence, "userAccountControl=TRUSTED_TO_AUTH_FOR_DELEGATION")
-			}
-			for _, target := range computer.AllowedToDelegateTo {
-				evidence = append(evidence, "AllowedToDelegateTo="+target)
-			}
-			findings = append(findings, delegationFinding(computer.DistinguishedName, computer.Name, "Constrained delegation", evidence))
-		}
+		findings = append(findings, evalDelegationAccount(computer.DistinguishedName, computer.Name, "computer", computer.Enabled, computer.TrustedForDelegation, computer.TrustedToAuthForDeleg, computer.UserAccountControl, computer.AllowedToDelegateTo, domainControllers)...)
 	}
 	return findings
+}
+
+func evalDelegationAccount(dn, name, idLabel string, enabled, unconstrained, constrained bool, uac uint32, targets []string, dcs map[string]struct{}) []model.Finding {
+	if !enabled {
+		return nil
+	}
+	if _, isDC := dcs[strings.ToLower(name)]; isDC {
+		return nil
+	}
+	var out []model.Finding
+	if unconstrained {
+		out = append(out, delegationFinding(dn, name, "Unconstrained delegation", []string{"userAccountControl=TRUSTED_FOR_DELEGATION", fmt.Sprintf("userAccountControl=0x%08x", uac)}))
+	}
+	if constrained || len(targets) > 0 {
+		evidence := []string{idLabel + "=" + name}
+		if constrained {
+			evidence = append(evidence, "userAccountControl=TRUSTED_TO_AUTH_FOR_DELEGATION")
+		}
+		for _, target := range targets {
+			evidence = append(evidence, "AllowedToDelegateTo="+target)
+		}
+		out = append(out, delegationFinding(dn, name, "Constrained delegation", evidence))
+	}
+	return out
 }
 
 func delegationFinding(object, name, kind string, evidence []string) model.Finding {

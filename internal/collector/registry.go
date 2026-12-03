@@ -59,18 +59,29 @@ type ProgressEvent struct {
 	Detail        string
 }
 
-// Registry stores collectors mapped by phase and guarantees strict phase isolation.
+// Registry stores phase-scoped collectors.
 type Registry struct {
 	collectors []Collector
 	byID       map[string]struct{}
 }
 
-// NewRegistry creates an empty collector registry.
 func NewRegistry() *Registry {
 	return &Registry{
 		byID: make(map[string]struct{}),
 	}
 }
+
+type funcCollector struct {
+	id    string
+	name  string
+	phase model.Phase
+	run   func(context.Context, Config) Result
+}
+
+func (c funcCollector) ID() string                                 { return c.id }
+func (c funcCollector) Name() string                               { return c.name }
+func (c funcCollector) Phase() model.Phase                         { return c.phase }
+func (c funcCollector) Run(ctx context.Context, cfg Config) Result { return c.run(ctx, cfg) }
 
 // Register adds a collector to the registry.
 // Duplicate IDs or invalid phases fail fast during initialization.

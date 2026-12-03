@@ -28,9 +28,7 @@ type Options struct {
 	ErrOut           io.Writer
 }
 
-// Run executes a single interactive WinNyx session:
-// displays the banner and phase menu, runs the selected phase, automatically performs
-// security analysis and reporting, and exits.
+// Run executes one interactive WinNyx phase and writes its reports.
 func Run(ctx context.Context, opts Options) error {
 	if opts.Registry == nil {
 		return errors.New("collector registry is required")

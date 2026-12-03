@@ -16,17 +16,34 @@ type Rule interface {
 	Evaluate(snap *model.CollectionSnapshot) []model.Finding
 }
 
-// Engine normalizes collected data, runs phase-scoped rules, deduplicates findings,
-// and assembles the final Assessment Report.
+// Engine evaluates phase-scoped rules, deduplicates findings, and builds a Report.
 type Engine struct {
 	rules []Rule
 	byID  map[string]struct{}
 }
 
-// NewEngine creates an assessment engine.
 func NewEngine() *Engine {
 	return &Engine{
 		byID: make(map[string]struct{}),
+	}
+}
+
+type funcRule struct {
+	id    string
+	phase model.Phase
+	fn    func(*model.CollectionSnapshot) []model.Finding
+}
+
+func (r funcRule) ID() string                                              { return r.id }
+func (r funcRule) Phase() model.Phase                                      { return r.phase }
+func (r funcRule) Evaluate(snap *model.CollectionSnapshot) []model.Finding { return r.fn(snap) }
+
+func registerPhaseRules(e *Engine, phase model.Phase, rules []struct {
+	id string
+	fn func(*model.CollectionSnapshot) []model.Finding
+}) {
+	for _, r := range rules {
+		e.RegisterRule(funcRule{id: r.id, phase: phase, fn: r.fn})
 	}
 }
 

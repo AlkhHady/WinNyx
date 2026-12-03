@@ -94,11 +94,7 @@ func pathExists(p string) bool {
 	return err == nil
 }
 
-func inspectObjectACL(objectName string, objType windows.SE_OBJECT_TYPE, tokenSIDs map[string]struct{}, writeMask uint32, mapping GenericMapping) model.AccessAssessment {
-	sd, err := windows.GetNamedSecurityInfo(objectName, objType, windows.DACL_SECURITY_INFORMATION)
-	if err != nil {
-		return model.AccessAssessment{Error: err.Error()}
-	}
+func evaluateSDPointer(sd *windows.SECURITY_DESCRIPTOR, tokenSIDs map[string]struct{}, writeMask uint32, mapping GenericMapping) model.AccessAssessment {
 	if sd == nil {
 		return model.AccessAssessment{Evaluated: true}
 	}
@@ -108,6 +104,14 @@ func inspectObjectACL(objectName string, objType windows.SE_OBJECT_TYPE, tokenSI
 		return model.AccessAssessment{Error: err.Error()}
 	}
 	return EvaluateWriteAccess(parsed, tokenSIDs, writeMask, mapping)
+}
+
+func inspectObjectACL(objectName string, objType windows.SE_OBJECT_TYPE, tokenSIDs map[string]struct{}, writeMask uint32, mapping GenericMapping) model.AccessAssessment {
+	sd, err := windows.GetNamedSecurityInfo(objectName, objType, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return model.AccessAssessment{Error: err.Error()}
+	}
+	return evaluateSDPointer(sd, tokenSIDs, writeMask, mapping)
 }
 
 func inspectFileWriteACL(path string, tokenSIDs map[string]struct{}) model.AccessAssessment {
@@ -132,15 +136,7 @@ func inspectServiceHandleACL(scm windows.Handle, svcName string, tokenSIDs map[s
 	if err != nil {
 		return model.AccessAssessment{Error: err.Error()}
 	}
-	if sd == nil {
-		return model.AccessAssessment{Evaluated: true}
-	}
-	raw := unsafe.Slice((*byte)(unsafe.Pointer(sd)), sd.Length())
-	parsed, err := ParseSecurityDescriptor(raw)
-	if err != nil {
-		return model.AccessAssessment{Error: err.Error()}
-	}
-	return EvaluateWriteAccess(parsed, tokenSIDs, RightSvcChange|RightWriteDAC|RightWriteOwn, ServiceGenericMapping)
+	return evaluateSDPointer(sd, tokenSIDs, RightSvcChange|RightWriteDAC|RightWriteOwn, ServiceGenericMapping)
 }
 
 func CollectPrivEscServices(ctx context.Context) ([]model.ServiceAudit, []model.CollectionError) {
@@ -395,31 +391,25 @@ func CollectPathAudits(ctx context.Context) ([]model.PathAudit, []model.Collecti
 }
 
 func CollectPrivEscOSContext(_ context.Context) (*model.PrivEscOSContext, []model.CollectionError) {
-	out := &model.PrivEscOSContext{}
+	return &model.PrivEscOSContext{
+		LSARunAsPPL:          readRegDwordUint32(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Lsa`, "RunAsPPL"),
+		WDigestUseLogonCred:  readRegDwordUint32(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest`, "UseLogonCredential"),
+		CredentialGuardState: readRegDwordUint32(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\DeviceGuard`, "EnableVirtualizationBasedSecurity"),
+	}, nil
+}
 
-	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Lsa`, registry.QUERY_VALUE); err == nil {
-		if v, _, err := k.GetIntegerValue("RunAsPPL"); err == nil {
-			val := uint32(v)
-			out.LSARunAsPPL = &val
-		}
-		_ = k.Close()
+func readRegDwordUint32(root registry.Key, subkey, name string) *uint32 {
+	k, err := registry.OpenKey(root, subkey, registry.QUERY_VALUE)
+	if err != nil {
+		return nil
 	}
-	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest`, registry.QUERY_VALUE); err == nil {
-		if v, _, err := k.GetIntegerValue("UseLogonCredential"); err == nil {
-			val := uint32(v)
-			out.WDigestUseLogonCred = &val
-		}
-		_ = k.Close()
+	defer k.Close()
+	v, _, err := k.GetIntegerValue(name)
+	if err != nil {
+		return nil
 	}
-	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\DeviceGuard`, registry.QUERY_VALUE); err == nil {
-		if v, _, err := k.GetIntegerValue("EnableVirtualizationBasedSecurity"); err == nil {
-			val := uint32(v)
-			out.CredentialGuardState = &val
-		}
-		_ = k.Close()
-	}
-
-	return out, nil
+	val := uint32(v)
+	return &val
 }
 
 func readRegDwordBool(root registry.Key, subkey, name string) (*bool, error) {

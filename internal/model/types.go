@@ -16,7 +16,6 @@ const (
 	PhaseADAssess Phase = 4
 )
 
-// AllPhases returns the selectable phases in display order.
 func AllPhases() []Phase {
 	return []Phase{
 		PhaseHostEnum,
@@ -26,7 +25,6 @@ func AllPhases() []Phase {
 	}
 }
 
-// ParsePhase parses a menu choice string into a valid Phase.
 func ParsePhase(input string) (Phase, bool) {
 	switch strings.TrimSpace(input) {
 	case "1":
@@ -42,12 +40,10 @@ func ParsePhase(input string) (Phase, bool) {
 	}
 }
 
-// Valid reports whether p is one of the four defined phases.
 func (p Phase) Valid() bool {
 	return p >= PhaseHostEnum && p <= PhaseADAssess
 }
 
-// String returns the display name of the phase.
 func (p Phase) String() string {
 	switch p {
 	case PhaseHostEnum:
@@ -63,7 +59,6 @@ func (p Phase) String() string {
 	}
 }
 
-// Description returns a short operational summary for interactive selection.
 func (p Phase) Description() string {
 	switch p {
 	case PhaseHostEnum:

@@ -1,13 +1,13 @@
 package model
 
 type PrivEscData struct {
-	Token           *TokenContextInfo   `json:"token,omitempty"`
-	Services        []ServiceAudit      `json:"services,omitempty"`
-	ScheduledTasks  []TaskAudit         `json:"scheduled_tasks,omitempty"`
-	Registry        *RegistryAudit      `json:"registry,omitempty"`
-	PathDirectories []PathAudit         `json:"path_directories,omitempty"`
-	Security        *SecurityConfig     `json:"security,omitempty"`
-	OS              *PrivEscOSContext   `json:"os_context,omitempty"`
+	Token           *TokenContextInfo `json:"token,omitempty"`
+	Services        []ServiceAudit    `json:"services,omitempty"`
+	ScheduledTasks  []TaskAudit       `json:"scheduled_tasks,omitempty"`
+	Registry        *RegistryAudit    `json:"registry,omitempty"`
+	PathDirectories []PathAudit       `json:"path_directories,omitempty"`
+	Security        *SecurityConfig   `json:"security,omitempty"`
+	OS              *PrivEscOSContext `json:"os_context,omitempty"`
 }
 
 type TokenContextInfo struct {
@@ -29,19 +29,19 @@ type AccessAssessment struct {
 }
 
 type ServiceAudit struct {
-	Name              string           `json:"name"`
-	DisplayName       string           `json:"display_name"`
-	Status            string           `json:"status"`
-	StartType         string           `json:"start_type"`
-	Account           string           `json:"account,omitempty"`
-	RawBinaryPath     string           `json:"raw_binary_path,omitempty"`
-	ExecutablePath    string           `json:"executable_path,omitempty"`
-	Unquoted          bool             `json:"unquoted"`
-	HijackCandidates  []PathAudit      `json:"hijack_candidates,omitempty"`
-	ServiceACL        AccessAssessment `json:"service_acl"`
-	RegistryKeyACL    AccessAssessment `json:"registry_key_acl"`
-	BinaryACL         AccessAssessment `json:"binary_acl"`
-	BinaryDirACL      AccessAssessment `json:"binary_dir_acl"`
+	Name             string           `json:"name"`
+	DisplayName      string           `json:"display_name"`
+	Status           string           `json:"status"`
+	StartType        string           `json:"start_type"`
+	Account          string           `json:"account,omitempty"`
+	RawBinaryPath    string           `json:"raw_binary_path,omitempty"`
+	ExecutablePath   string           `json:"executable_path,omitempty"`
+	Unquoted         bool             `json:"unquoted"`
+	HijackCandidates []PathAudit      `json:"hijack_candidates,omitempty"`
+	ServiceACL       AccessAssessment `json:"service_acl"`
+	RegistryKeyACL   AccessAssessment `json:"registry_key_acl"`
+	BinaryACL        AccessAssessment `json:"binary_acl"`
+	BinaryDirACL     AccessAssessment `json:"binary_dir_acl"`
 }
 
 type TaskAudit struct {
@@ -59,12 +59,12 @@ type TaskAudit struct {
 }
 
 type RegistryAudit struct {
-	AlwaysInstallElevatedHKLM *bool             `json:"always_install_elevated_hklm,omitempty"`
-	AlwaysInstallElevatedHKCU *bool             `json:"always_install_elevated_hkcu,omitempty"`
-	AutoAdminLogon            *bool             `json:"auto_admin_logon,omitempty"`
-	DefaultPasswordPresent    bool              `json:"default_password_present"`
-	WSUSServerURL             string            `json:"wsus_server_url,omitempty"`
-	Autoruns                  []AutorunAudit    `json:"autoruns,omitempty"`
+	AlwaysInstallElevatedHKLM *bool              `json:"always_install_elevated_hklm,omitempty"`
+	AlwaysInstallElevatedHKCU *bool              `json:"always_install_elevated_hkcu,omitempty"`
+	AutoAdminLogon            *bool              `json:"auto_admin_logon,omitempty"`
+	DefaultPasswordPresent    bool               `json:"default_password_present"`
+	WSUSServerURL             string             `json:"wsus_server_url,omitempty"`
+	Autoruns                  []AutorunAudit     `json:"autoruns,omitempty"`
 	AutorunKeyACLs            []RegistryKeyAudit `json:"autorun_key_acls,omitempty"`
 }
 

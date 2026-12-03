@@ -93,10 +93,11 @@ func ParseSecurityDescriptor(raw []byte) (*SecurityDescriptor, error) {
 		return nil, fmt.Errorf("unsupported security descriptor revision %d", rev)
 	}
 
+	ctrl := binary.LittleEndian.Uint16(raw[2:4])
 	sd := &SecurityDescriptor{
 		Revision:    rev,
-		Control:     binary.LittleEndian.Uint16(raw[2:4]),
-		DACLPresent: binary.LittleEndian.Uint16(raw[2:4])&seDaclPresent != 0,
+		Control:     ctrl,
+		DACLPresent: ctrl&seDaclPresent != 0,
 	}
 
 	offOwner := binary.LittleEndian.Uint32(raw[4:8])
@@ -272,16 +273,7 @@ func evaluateWriteAccess(sd *SecurityDescriptor, tokenSIDs map[string]struct{}, 
 			res.MatchedSIDs = append(res.MatchedSIDs, FriendlySIDName(sid))
 		}
 		sort.Strings(res.MatchedSIDs)
-		if len(rightNames) == 0 {
-			res.MatchedRights = describeWriteRights(writeMask, mapping)
-		} else {
-			for bit, name := range rightNames {
-				if writeMask&bit != 0 {
-					res.MatchedRights = append(res.MatchedRights, name)
-				}
-			}
-			sort.Strings(res.MatchedRights)
-		}
+		res.MatchedRights = resolveMatchedRights(writeMask, mapping, rightNames)
 		return res
 	}
 
@@ -315,18 +307,23 @@ func evaluateWriteAccess(sd *SecurityDescriptor, tokenSIDs map[string]struct{}, 
 			res.MatchedSIDs = append(res.MatchedSIDs, s)
 		}
 		sort.Strings(res.MatchedSIDs)
-		if len(rightNames) == 0 {
-			res.MatchedRights = describeWriteRights(granted, mapping)
-		} else {
-			for bit, name := range rightNames {
-				if granted&bit != 0 {
-					res.MatchedRights = append(res.MatchedRights, name)
-				}
-			}
-			sort.Strings(res.MatchedRights)
-		}
+		res.MatchedRights = resolveMatchedRights(granted, mapping, rightNames)
 	}
 	return res
+}
+
+func resolveMatchedRights(mask uint32, mapping GenericMapping, rightNames map[uint32]string) []string {
+	if len(rightNames) == 0 {
+		return describeWriteRights(mask, mapping)
+	}
+	var rights []string
+	for bit, name := range rightNames {
+		if mask&bit != 0 {
+			rights = append(rights, name)
+		}
+	}
+	sort.Strings(rights)
+	return rights
 }
 
 func describeWriteRights(mask uint32, mapping GenericMapping) []string {

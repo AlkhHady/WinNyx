@@ -40,8 +40,7 @@ func ExtractWindowsExecutable(raw string, env map[string]string, exists func(str
 		return strings.TrimPrefix(trimmed, `"`), false, nil
 	}
 
-	// Unquoted command line: strip arguments by matching known executable extensions first,
-	// or probing filesystem prefixes when available.
+	// Unquoted command line: match known executable extensions before falling back to whitespace.
 	lower := strings.ToLower(trimmed)
 	for _, ext := range []string{".exe", ".bat", ".cmd", ".ps1", ".vbs", ".msc"} {
 		searchFrom := 0

@@ -2,7 +2,6 @@ package model
 
 import "time"
 
-// Severity represents the security impact classification of a finding.
 type Severity string
 
 const (
@@ -13,7 +12,6 @@ const (
 	SeverityInformational Severity = "Informational"
 )
 
-// AllSeverities returns severities ordered from highest to lowest impact.
 func AllSeverities() []Severity {
 	return []Severity{
 		SeverityCritical,
@@ -24,7 +22,6 @@ func AllSeverities() []Severity {
 	}
 }
 
-// Rank returns a numeric sort order (lower is higher severity).
 func (s Severity) Rank() int {
 	switch s {
 	case SeverityCritical:
@@ -42,7 +39,6 @@ func (s Severity) Rank() int {
 	}
 }
 
-// Confidence indicates how strongly collected evidence supports a finding.
 type Confidence string
 
 const (
@@ -51,7 +47,6 @@ const (
 	ConfidenceLow    Confidence = "Low"
 )
 
-// Rank returns a numeric sort order (lower is higher confidence).
 func (c Confidence) Rank() int {
 	switch c {
 	case ConfidenceHigh:
@@ -74,7 +69,6 @@ const (
 	StatusInformational ValidationStatus = "Informational observation"
 )
 
-// Finding represents a single deduplicated assessment result with supporting evidence.
 type Finding struct {
 	ID               string           `json:"id"`
 	Title            string           `json:"title"`
@@ -89,7 +83,6 @@ type Finding struct {
 	ValidationStatus ValidationStatus `json:"validation_status"`
 }
 
-// BuildMetadata identifies the WinNyx build shown in the CLI banner and reports.
 type BuildMetadata struct {
 	ToolName  string `json:"tool_name"`
 	Version   string `json:"version"`
@@ -98,7 +91,6 @@ type BuildMetadata struct {
 	Copyright string `json:"copyright"`
 }
 
-// ReportMetadata captures execution details for an assessment report.
 type ReportMetadata struct {
 	BuildMetadata
 	GeneratedAt      time.Time         `json:"generated_at"`
@@ -109,7 +101,6 @@ type ReportMetadata struct {
 	Scope            map[string]string `json:"scope,omitempty"`
 }
 
-// CollectionSummary summarizes collector execution counts and gathered item totals.
 type CollectionSummary struct {
 	CollectorsRun       int            `json:"collectors_run"`
 	CollectorsSucceeded int            `json:"collectors_succeeded"`
@@ -117,19 +108,16 @@ type CollectionSummary struct {
 	ItemCounts          map[string]int `json:"item_counts,omitempty"`
 }
 
-// FindingsSummary summarizes finding counts overall and by severity.
 type FindingsSummary struct {
 	Total      int              `json:"total"`
 	BySeverity map[Severity]int `json:"by_severity"`
 }
 
-// SeverityGroup groups findings under a common severity heading for presentation.
 type SeverityGroup struct {
 	Severity Severity  `json:"severity"`
 	Findings []Finding `json:"findings"`
 }
 
-// Report is the complete output schema serialized to JSON and rendered to HTML.
 type Report struct {
 	Metadata          ReportMetadata    `json:"metadata"`
 	CollectionSummary CollectionSummary `json:"collection_summary"`

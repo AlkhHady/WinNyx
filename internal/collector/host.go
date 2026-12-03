@@ -7,19 +7,6 @@ import (
 	"github.com/AlkhHady/WinNyx/internal/platform"
 )
 
-type hostCollector struct {
-	id   string
-	name string
-	run  func(ctx context.Context) Result
-}
-
-func (c hostCollector) ID() string         { return c.id }
-func (c hostCollector) Name() string       { return c.name }
-func (c hostCollector) Phase() model.Phase { return model.PhaseHostEnum }
-func (c hostCollector) Run(ctx context.Context, _ Config) Result {
-	return c.run(ctx)
-}
-
 func ensureHostData(snap *model.CollectionSnapshot) *model.HostData {
 	if snap.Host == nil {
 		snap.Host = &model.HostData{}
@@ -28,7 +15,11 @@ func ensureHostData(snap *model.CollectionSnapshot) *model.HostData {
 }
 
 func RegisterHostCollectors(r *Registry) {
-	items := []hostCollector{
+	items := []struct {
+		id   string
+		name string
+		run  func(context.Context) Result
+	}{
 		{
 			id:   "host.system",
 			name: "System Information",
@@ -161,6 +152,12 @@ func RegisterHostCollectors(r *Registry) {
 	}
 
 	for _, c := range items {
-		r.Register(c)
+		run := c.run
+		r.Register(funcCollector{
+			id:    c.id,
+			name:  c.name,
+			phase: model.PhaseHostEnum,
+			run:   func(ctx context.Context, _ Config) Result { return run(ctx) },
+		})
 	}
 }
